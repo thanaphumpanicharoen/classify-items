@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<title>Classify Items</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<style>
+    body {
+        margin: 0;
+        font-family: 'Segoe UI', sans-serif;
+        background: linear-gradient(135deg, #fdfbfb, #ebedee);
+        color: #222;
+        text-align: center;
+        overflow: hidden;
+    }
+
+    .page {
+        display: none;
+        width: 100vw;
+        height: 100vh;
+        padding: 30px;
+        box-sizing: border-box;
+    }
+
+    .active {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+    h1 {
+        font-size: 64px;
+        margin-bottom: 10px;
+    }
+
+    .credit {
+        font-size: 22px;
+        opacity: 0.6;
+        margin-bottom: 50px;
+    }
+
+    button {
+        padding: 20px 60px;
+        font-size: 26px;
+        border: none;
+        border-radius: 50px;
+        background: linear-gradient(135deg, #6a11cb, #2575fc);
+        color: #fff;
+        cursor: pointer;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    button:hover {
+        transform: scale(1.08);
+        box-shadow: 0 15px 30px rgba(0,0,0,0.2);
+    }
+
+    #webcam-container canvas {
+        width: 420px;
+        height: 420px;
+        border-radius: 30px;
+        box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+        margin-bottom: 30px;
+    }
+
+    #label-container {
+        width: 90%;
+        max-width: 900px;
+    }
+
+    .label {
+        margin: 18px 0;
+        padding: 20px 26px;
+        border-radius: 20px;
+        background: rgba(255,255,255,0.75);
+        backdrop-filter: blur(10px);
+        transition: all 0.3s ease;
+        font-size: 28px;
+        text-align: left;
+    }
+
+    .label.high {
+        background: rgba(120, 255, 170, 0.35);
+        box-shadow: 0 0 20px rgba(120,255,170,0.9);
+        transform: scale(1.04);
+    }
+
+    .bar {
+        height: 18px;
+        border-radius: 20px;
+        background: #eee;
+        overflow: hidden;
+        margin-top: 12px;
+    }
+
+    .fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #ff9a9e, #fad0c4);
+        transition: width 0.4s ease;
+    }
+
+    .fill.high {
+        background: linear-gradient(90deg, #38ef7d, #11998e);
+    }
+</style>
+</head>
+
+<body>
+
+<!-- หน้าแรก -->
+<div id="page1" class="page active">
+    <h1>Classify Items</h1>
+    <div class="credit">by Thanaphum P</div>
+    <button onclick="startApp()">Start</button>
+</div>
+
+<!-- หน้าจำแนก -->
+<div id="page2" class="page">
+    <div id="webcam-container"></div>
+    <div id="label-container"></div>
+</div>
+
+<script>
+const URL = "https://teachablemachine.withgoogle.com/models/-go2dtKV8/";
+
+let model, webcam, labelContainer, maxPredictions;
+
+const icons = {
+    "ขนม": "🍩",
+    "ลูกอม": "🍬",
+    "โทรศัพท์": "📱"
+};
+
+async function startApp() {
+    document.getElementById("page1").classList.remove("active");
+    document.getElementById("page2").classList.add("active");
+    await init();
+}
+
+async function init() {
+    const modelURL = URL + "model.json";
+    const metadataURL = URL + "metadata.json";
+
+    model = await tmImage.load(modelURL, metadataURL);
+    maxPredictions = model.getTotalClasses();
+
+    webcam = new tmImage.Webcam(420, 420, true);
+    await webcam.setup();
+    await webcam.play();
+    window.requestAnimationFrame(loop);
+
+    document.getElementById("webcam-container").appendChild(webcam.canvas);
+    labelContainer = document.getElementById("label-container");
+    labelContainer.innerHTML = "";
+
+    for (let i = 0; i < maxPredictions; i++) {
+        const div = document.createElement("div");
+        div.className = "label";
+        div.innerHTML = `
+            <div class="text">...</div>
+            <div class="bar"><div class="fill"></div></div>
+        `;
+        labelContainer.appendChild(div);
+    }
+}
+
+async function loop() {
+    webcam.update();
+    await predict();
+    window.requestAnimationFrame(loop);
+}
+
+async function predict() {
+    const prediction = await model.predict(webcam.canvas);
+
+    for (let i = 0; i < maxPredictions; i++) {
+        const p = prediction[i];
+        const percent = Math.round(p.probability * 100);
+
+        const labelDiv = labelContainer.children[i];
+        const textDiv = labelDiv.querySelector(".text");
+        const fillDiv = labelDiv.querySelector(".fill");
+
+        const icon = icons[p.className] || "🔍";
+
+        textDiv.innerHTML = `${icon} ${p.className} : ${percent}%`;
+        fillDiv.style.width = percent + "%";
+
+        if (percent >= 90) {
+            labelDiv.classList.add("high");
+            fillDiv.classList.add("high");
+        } else {
+            labelDiv.classList.remove("high");
+            fillDiv.classList.remove("high");
+        }
+    }
+}
+</script>
+
+</body>
+</html>
